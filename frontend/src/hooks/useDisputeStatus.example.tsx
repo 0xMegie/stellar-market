@@ -58,9 +58,7 @@ export function DisputeDetailExample() {
       </button>
 
       {/* Show polling status */}
-      {dispute.status === "RESOLVED_CLIENT" || 
-       dispute.status === "RESOLVED_FREELANCER" || 
-       dispute.status === "ESCALATED" ? (
+      {dispute.status === "RESOLVED" ? (
         <p>✓ Dispute resolved - polling stopped</p>
       ) : (
         <p>⟳ Polling for updates...</p>
