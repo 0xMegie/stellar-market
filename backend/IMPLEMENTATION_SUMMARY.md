@@ -147,7 +147,8 @@ Comprehensive test suite covering:
 - DisputeStatus enum values changed
 - Vote model renamed to DisputeVote
 - Dispute model structure updated
-- Old endpoints removed (init-raise, init-vote, init-resolve, confirm-tx)
+- Legacy endpoints `POST /api/disputes/init-vote` and `POST /api/disputes/init-resolve` were removed
+- Legacy endpoints `POST /api/disputes/init-raise` and `POST /api/disputes/confirm-tx` are deprecated but still active in `dispute.routes.ts`; their removal is still pending and tracked in `DEPLOYMENT_CHECKLIST.md`
 
 ### New Endpoints:
 - `POST /api/disputes` - Simplified dispute creation

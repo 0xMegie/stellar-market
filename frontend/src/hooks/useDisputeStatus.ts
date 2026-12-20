@@ -7,7 +7,7 @@ import { Dispute } from "@/types";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api/v1";
 
 // Terminal statuses where polling should stop
-const TERMINAL_STATUSES = ["RESOLVED_CLIENT", "RESOLVED_FREELANCER", "ESCALATED"] as const;
+const TERMINAL_STATUSES = ["RESOLVED"] as const;
 
 interface UseDisputeStatusOptions {
   disputeId: string;
@@ -29,7 +29,7 @@ interface UseDisputeStatusReturn {
  * Polls GET /disputes/:id on an interval with exponential backoff:
  * - Starts at 2s
  * - Doubles on each poll: 2s → 4s → 8s → 16s → 30s (max)
- * - Stops polling when dispute reaches terminal status (RESOLVED_CLIENT, RESOLVED_FREELANCER, ESCALATED)
+ * - Stops polling when dispute reaches terminal status (RESOLVED)
  * 
  * @param options - Configuration options
  * @param options.disputeId - The ID of the dispute to poll
@@ -53,11 +53,11 @@ export function useDisputeStatus({
   const currentIntervalRef = useRef<number>(initialInterval);
   const isMountedRef = useRef(true);
 
-  const fetchDispute = useCallback(async () => {
+  const fetchDispute = useCallback(async (): Promise<Dispute | null> => {
     if (!disputeId) {
       setError("Dispute ID is required");
       setIsLoading(false);
-      return;
+      return null;
     }
 
     try {
@@ -71,11 +71,14 @@ export function useDisputeStatus({
         setError(null);
         setIsLoading(false);
       }
+
+      return res.data;
     } catch (err) {
       if (isMountedRef.current) {
         setError("Failed to fetch dispute details");
         setIsLoading(false);
       }
+      return null;
     }
   }, [disputeId]);
 
@@ -89,12 +92,15 @@ export function useDisputeStatus({
     }
 
     intervalRef.current = setTimeout(async () => {
-      await fetchDispute();
+      const updatedDispute = await fetchDispute();
 
-      // Check if we should continue polling
-      const currentDispute = dispute;
-      if (currentDispute && isTerminalStatus(currentDispute.status)) {
-        // Stop polling for terminal statuses
+      // Stop polling for terminal statuses
+      if (updatedDispute && isTerminalStatus(updatedDispute.status)) {
+        intervalRef.current = null;
+        return;
+      }
+
+      if (!isMountedRef.current) {
         return;
       }
 
@@ -107,23 +113,32 @@ export function useDisputeStatus({
       // Schedule next poll
       scheduleNextPoll();
     }, currentIntervalRef.current);
-  }, [dispute, fetchDispute, maxInterval, isTerminalStatus]);
+  }, [fetchDispute, maxInterval, isTerminalStatus]);
 
   const startPolling = useCallback(() => {
     // Clear any existing interval
     if (intervalRef.current) {
       clearTimeout(intervalRef.current);
+      intervalRef.current = null;
     }
 
     // Reset interval to initial value
     currentIntervalRef.current = initialInterval;
 
     // Initial fetch
-    fetchDispute().then(() => {
+    fetchDispute().then((initialDispute) => {
+      if (!isMountedRef.current) {
+        return;
+      }
+
+      if (initialDispute && isTerminalStatus(initialDispute.status)) {
+        return;
+      }
+
       // Start polling after initial fetch
       scheduleNextPoll();
     });
-  }, [fetchDispute, initialInterval, scheduleNextPoll]);
+  }, [fetchDispute, initialInterval, isTerminalStatus, scheduleNextPoll]);
 
   // Initialize polling
   useEffect(() => {

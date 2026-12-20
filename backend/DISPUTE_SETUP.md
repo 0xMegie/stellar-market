@@ -131,8 +131,8 @@ Ensure your `.env` file has:
 DATABASE_URL="postgresql://user:password@localhost:5432/stellarmarket"
 STELLAR_RPC_URL="https://soroban-testnet.stellar.org"
 STELLAR_NETWORK_PASSPHRASE="Test SDF Network ; September 2015"
-STELLAR_ESCROW_CONTRACT_ID="CXXX..."
-STELLAR_DISPUTE_CONTRACT_ID="CXXX..."
+ESCROW_CONTRACT_ID="CXXX..."
+DISPUTE_CONTRACT_ID="CXXX..."
 ```
 
 ## Common Issues

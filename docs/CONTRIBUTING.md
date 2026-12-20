@@ -77,7 +77,7 @@ cd backend && npx prisma migrate dev
 - `good first issue` — Suitable for newcomers
 - `bug` — Something isn't working
 - `enhancement` — New feature or improvement
-- `smart-contract` — Related to Soroban contracts
+- `contracts` — Smart contract related issues
 - `frontend` — Related to the Next.js app
 - `backend` — Related to the Express API
 - `documentation` — Documentation improvements

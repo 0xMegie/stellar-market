@@ -8,7 +8,7 @@ A React hook for polling dispute status with exponential backoff and automatic t
 
 - **Exponential Backoff**: Starts at 2s, doubles each poll (2s → 4s → 8s → 16s → 30s max)
 - **Smart Polling**: Automatically stops when dispute reaches terminal status
-- **Terminal States**: `RESOLVED_CLIENT`, `RESOLVED_FREELANCER`, `ESCALATED`
+- **Terminal States**: `RESOLVED`
 - **Error Handling**: Graceful error handling with error state
 - **Manual Refresh**: Provides `refetch()` function for immediate updates
 - **Configurable**: Customizable intervals and enable/disable polling
@@ -119,9 +119,7 @@ const handleVote = async () => {
    - 4th poll: 16s after 3rd poll
    - 5th+ poll: 30s (max) after previous poll
 3. **Terminal Status**: Stops polling when status is:
-   - `RESOLVED_CLIENT`
-   - `RESOLVED_FREELANCER`
-   - `ESCALATED`
+   - `RESOLVED`
 4. **Cleanup**: Automatically cleans up timers on unmount
 
 ### Benefits
