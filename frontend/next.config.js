@@ -75,15 +75,6 @@ const nextConfig = {
         hostname: "*.stellarmarket.io",
         pathname: "/uploads/**",
       },
-      // Common CDN / object-storage patterns
-      {
-        protocol: "https",
-        hostname: "*.amazonaws.com",
-      },
-      {
-        protocol: "https",
-        hostname: "*.cloudflare.com",
-      },
       {
         protocol: "https",
         hostname: "avatars.githubusercontent.com",
