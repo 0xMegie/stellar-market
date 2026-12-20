@@ -1491,6 +1491,83 @@ fn test_exclusion_requires_both_parties_and_replaces_arbitrator() {
     assert!(!updated.assigned_arbitrators.contains(&excluded));
 }
 
+#[test]
+fn test_exclusion_during_voting_replaces_unvoted_arbitrator() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let dispute_contract_id = env.register_contract(None, DisputeContract);
+    let client = DisputeContractClient::new(&env, &dispute_contract_id);
+    let escrow_contract_id = env.register_contract(None, DummyEscrow);
+    let reputation_contract_id = env.register_contract(None, MockReputationContract);
+    let admin = Address::generate(&env);
+    client.initialize(&admin, &reputation_contract_id, &300, &escrow_contract_id);
+    for _ in 0..6 {
+        client.add_arbitrator(&admin, &Address::generate(&env));
+    }
+    let user_client = Address::generate(&env);
+    let freelancer = Address::generate(&env);
+    let dispute_id = client.raise_dispute(
+        &1u64, &user_client, &freelancer, &user_client,
+        &String::from_str(&env, "Issue"), &5u32, &None,
+    );
+    let assigned = client.get_assigned_arbitrators(&dispute_id);
+    let voter = assigned.get(0).unwrap();
+    let excluded = assigned.get(1).unwrap();
+
+    client.cast_vote(
+        &dispute_id,
+        &voter,
+        &VoteChoice::Client,
+        &String::from_str(&env, "For client"),
+        &0,
+    );
+    assert_eq!(client.get_dispute(&dispute_id).status, DisputeStatus::Voting);
+
+    // First proposal during Voting is recorded but does not exclude yet.
+    client.add_excluded_voter(&dispute_id, &user_client, &excluded);
+    assert!(!client.is_excluded_voter(&dispute_id, &excluded));
+
+    // Confirming proposal from the other party replaces the arbitrator.
+    client.add_excluded_voter(&dispute_id, &freelancer, &excluded);
+    let updated = client.get_dispute(&dispute_id);
+    assert!(updated.excluded_voters.contains(&excluded));
+    assert!(!updated.assigned_arbitrators.contains(&excluded));
+    assert!(updated.assigned_arbitrators.contains(&voter));
+    assert_eq!(updated.assigned_arbitrators.len(), 5);
+    assert_eq!(updated.status, DisputeStatus::Voting);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #3)")] // AlreadyVoted
+fn test_exclusion_rejects_arbitrator_who_already_voted() {
+    let env = Env::default();
+    env.mock_all_auths();
+    let dispute_contract_id = env.register_contract(None, DisputeContract);
+    let client = DisputeContractClient::new(&env, &dispute_contract_id);
+    let escrow_contract_id = env.register_contract(None, DummyEscrow);
+    let reputation_contract_id = env.register_contract(None, MockReputationContract);
+    let admin = Address::generate(&env);
+    client.initialize(&admin, &reputation_contract_id, &300, &escrow_contract_id);
+    for _ in 0..6 {
+        client.add_arbitrator(&admin, &Address::generate(&env));
+    }
+    let user_client = Address::generate(&env);
+    let freelancer = Address::generate(&env);
+    let dispute_id = client.raise_dispute(
+        &1u64, &user_client, &freelancer, &user_client,
+        &String::from_str(&env, "Issue"), &5u32, &None,
+    );
+    let voter = client.get_assigned_arbitrators(&dispute_id).get(0).unwrap();
+    client.cast_vote(
+        &dispute_id,
+        &voter,
+        &VoteChoice::Client,
+        &String::from_str(&env, "For client"),
+        &0,
+    );
+    client.add_excluded_voter(&dispute_id, &user_client, &voter);
+}
+
 // ── #1166: ExclusionProposal TTL ────────────────────────────────────────────
 
 #[test]
