@@ -1,22 +1,20 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import type { DisputeOutcome } from "@/types";
 
 /** Matches the backend DisputeStatus Prisma enum. */
 type DisputeStatus = "OPEN" | "IN_PROGRESS" | "RESOLVED" | string;
 
-/** Matches the backend `outcome` string stored on a resolved dispute. */
-type DisputeOutcome = "CLIENT" | "FREELANCER" | "SPLIT" | string | null | undefined;
-
 interface DisputeOutcomeBannerProps {
   status: DisputeStatus;
-  outcome?: DisputeOutcome;
+  outcome?: DisputeOutcome | null;
   clientSplit?: number;
   freelancerSplit?: number;
 }
 
 const CONFIG: Record<
-  string,
+  DisputeOutcome,
   { bg: string; border: string; text: string; heading: string }
 > = {
   CLIENT: {

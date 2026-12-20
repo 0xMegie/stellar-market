@@ -16,8 +16,27 @@ import { ContractService } from "./contract.service";
 import { logger } from "../lib/logger";
 import { recordDisputeEvent } from "./dispute-event.service";
 import { ReputationCacheService } from "./reputation-cache.service";
+import { DISPUTE_OUTCOMES, DisputeOutcome } from "../schemas/dispute";
 
 const prisma = new PrismaClient();
+
+/** On-chain outcome names that map onto the stored outcome codes. */
+const ON_CHAIN_OUTCOME_ALIASES: Record<string, DisputeOutcome> = {
+  ResolvedForClient: "CLIENT",
+  ResolvedForFreelancer: "FREELANCER",
+};
+
+/**
+ * Maps the outcome string from the on-chain webhook onto a stored outcome code.
+ * Unknown values are rejected so the outcome column only ever holds a known code.
+ */
+function normalizeOnChainOutcome(raw: string): DisputeOutcome {
+  const mapped = ON_CHAIN_OUTCOME_ALIASES[raw] ?? raw;
+  if ((DISPUTE_OUTCOMES as readonly string[]).includes(mapped)) {
+    return mapped as DisputeOutcome;
+  }
+  throw createError(`Unknown dispute outcome: ${raw}`, 400);
+}
 
 export class DisputeService {
   /**
@@ -703,7 +722,11 @@ export class DisputeService {
   /**
    * Resolve a dispute (admin or automated process)
    */
-  static async resolveDispute(disputeId: string, outcome: string) {
+  static async resolveDispute(
+    disputeId: string,
+    outcome: DisputeOutcome,
+    resolutionNotes?: string,
+  ) {
     const dispute = await prisma.dispute.findUnique({
       where: { id: disputeId },
       include: { votes: true, job: true },
@@ -723,6 +746,7 @@ export class DisputeService {
       data: {
         status: DisputeStatus.RESOLVED,
         outcome,
+        resolutionNotes: resolutionNotes ?? null,
         resolvedAt: new Date(),
       },
       include: {
@@ -736,7 +760,7 @@ export class DisputeService {
     });
 
     // Update job status
-    const isClientFavor = outcome === "CLIENT" || outcome === "ResolvedForClient";
+    const isClientFavor = outcome === "CLIENT";
     await prisma.job.update({
       where: { id: dispute.jobId },
       data: {
@@ -749,7 +773,9 @@ export class DisputeService {
     const outcomeMessage =
       outcome === "CLIENT"
         ? "The dispute has been resolved in favor of the client."
-        : "The dispute has been resolved in favor of the freelancer.";
+        : outcome === "FREELANCER"
+          ? "The dispute has been resolved in favor of the freelancer."
+          : "The dispute has been resolved with a split decision.";
 
     await NotificationService.sendNotification({
       userId: updatedDispute.clientId,
@@ -838,7 +864,7 @@ export class DisputeService {
         if (!disputeId || !outcome) {
           throw createError("Missing required fields for DISPUTE_RESOLVED", 400);
         }
-        await this.resolveDispute(disputeId, outcome);
+        await this.resolveDispute(disputeId, normalizeOnChainOutcome(outcome));
         break;
 
       default:

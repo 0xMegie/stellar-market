@@ -15,8 +15,11 @@ export default function StarRating({
   showCount = true,
   className = "",
 }: StarRatingProps) {
+  // Non-finite input (NaN, undefined, Infinity) has no star count, so it is
+  // treated as unrated. Math.min/max would let NaN through and crash `new Array`.
+  const finiteRating = Number.isFinite(rating) ? rating : 0;
   // Ensure rating is between 0 and 5
-  const normalizedRating = Math.max(0, Math.min(5, rating));
+  const normalizedRating = Math.max(0, Math.min(5, finiteRating));
   
   const fullStars = Math.floor(normalizedRating);
   const hasHalfStar = normalizedRating % 1 >= 0.25 && normalizedRating % 1 < 0.75;

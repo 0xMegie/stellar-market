@@ -238,6 +238,9 @@ export interface EvidenceVerification {
   fileName: string;
 }
 
+/** Outcome code stored on a resolved dispute. The backend only ever writes these three. */
+export type DisputeOutcome = "CLIENT" | "FREELANCER" | "SPLIT";
+
 export interface Dispute {
   id: string;
   jobId: string;
@@ -246,7 +249,9 @@ export interface Dispute {
   respondentId: string;
   reason: string;
   status: "OPEN" | "IN_PROGRESS" | "RESOLVED" | string;
-  outcome?: "CLIENT" | "FREELANCER" | "SPLIT" | string | null;
+  outcome?: DisputeOutcome | null;
+  /** Free-text notes from the admin who resolved the dispute, if any. */
+  resolutionNotes?: string | null;
   votesForClient: number;
   votesForFreelancer: number;
   minVotes: number;

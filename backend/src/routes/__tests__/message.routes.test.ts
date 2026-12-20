@@ -3,6 +3,7 @@ import express from "express";
 import jwt from "jsonwebtoken";
 import { config } from "../../config";
 import messageRouter from "../message.routes";
+import { NotificationService } from "../../services/notification.service";
 
 // ─── Prisma & NotificationService mocks ───────────────────────────────────────
 jest.mock("@prisma/client", () => {
@@ -122,6 +123,27 @@ describe("POST /api/messages", () => {
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ content: "Hi!" });
     expect(messageMock.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("notifies the receiver with the sender id and a null job id for a job-less message", async () => {
+    messageMock.create.mockResolvedValueOnce(mockCreated);
+
+    await request(app)
+      .post("/api/messages")
+      .set(authHeader())
+      .send({ receiverId: USER_OTHER_ID, content: "Hi!" });
+
+    expect(NotificationService.sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: USER_OTHER_ID,
+        type: "NEW_MESSAGE",
+        metadata: {
+          messageId: mockCreated.id,
+          jobId: null,
+          senderId: USER_TEST_ID,
+        },
+      }),
+    );
   });
 
   it("returns 400 when receiverId is missing", async () => {

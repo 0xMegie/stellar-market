@@ -11,6 +11,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useDelay } from "@/hooks/useDelay";
 import MessageSkeleton from "@/components/skeletons/MessageSkeleton";
 import Avatar from "@/components/Avatar";
+import { usableId } from "@/utils/ids";
 
 export default function InboxPage() {
   return (
@@ -24,7 +25,8 @@ function InboxPageContent() {
   const { token } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const jobId = searchParams.get("jobId");
+  // Ignore serialized placeholders like "null" that older links may carry.
+  const jobId = usableId(searchParams.get("jobId"));
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");

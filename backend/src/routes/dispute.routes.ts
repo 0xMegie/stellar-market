@@ -27,6 +27,7 @@ import {
   initRaiseDisputeSchema,
   queryDisputesSchema,
   queryDisputeHistorySchema,
+  DisputeOutcome,
   resolveDisputeSchema,
   webhookPayloadSchema,
   initiateEvidenceSessionSchema,
@@ -470,11 +471,12 @@ router.put(
   authenticate,
   validate({ params: disputeIdParamSchema, body: resolveDisputeSchema }),
   asyncHandler(async (req: AuthRequest, res: Response) => {
-    const data = req.body as { outcome: string };
+    const data = req.body as { outcome: DisputeOutcome; notes?: string };
 
     const dispute = await DisputeService.resolveDispute(
       req.params.id as string,
       data.outcome,
+      data.notes,
     );
 
     res.json(dispute);

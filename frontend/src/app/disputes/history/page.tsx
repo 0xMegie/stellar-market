@@ -22,7 +22,6 @@ interface DisputeHistoryItem extends Dispute {
   otherPartyName: string;
   otherPartyAvatar: string;
   resolvedAt?: string;
-  outcome?: string;
 }
 
 export default function DisputeHistoryPage() {

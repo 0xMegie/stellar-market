@@ -1394,13 +1394,23 @@ impl DisputeContract {
             return Err(DisputeError::Unauthorized);
         }
 
-        // Check dispute status is Open
-        if dispute.status != DisputeStatus::Open {
+        // The first cast_vote moves the whole dispute to Voting, so exclusion must
+        // stay available in both states, like cast_vote and submit_evidence.
+        if dispute.status != DisputeStatus::Open && dispute.status != DisputeStatus::Voting {
             return Err(DisputeError::VotingClosed);
         }
 
         if !dispute.assigned_arbitrators.contains(&voter) {
             return Err(DisputeError::InvalidArbitrator);
+        }
+
+        // An arbitrator who has already voted keeps their vote and cannot be excluded.
+        if env
+            .storage()
+            .persistent()
+            .has(&DataKey::HasVoted(dispute_id, voter.clone()))
+        {
+            return Err(DisputeError::AlreadyVoted);
         }
 
         let proposal_key = DataKey::ExclusionProposal(dispute_id, voter.clone());

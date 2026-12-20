@@ -103,11 +103,20 @@ export const queryDisputeHistorySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(20),
 });
 
+/** Fixed set of outcome codes stored on a resolved dispute and read by the frontend. */
+export const DISPUTE_OUTCOMES = ["CLIENT", "FREELANCER", "SPLIT"] as const;
+export type DisputeOutcome = (typeof DISPUTE_OUTCOMES)[number];
+
 export const resolveDisputeSchema = z.object({
-  outcome: z
+  outcome: z.enum(DISPUTE_OUTCOMES, {
+    message: "Outcome must be one of CLIENT, FREELANCER or SPLIT",
+  }),
+  notes: z
     .string()
-    .min(10, { message: "Outcome description must be at least 10 characters long" })
-    .max(2000, { message: "Outcome description must not exceed 2000 characters" }),
+    .trim()
+    .min(10, { message: "Resolution notes must be at least 10 characters long" })
+    .max(2000, { message: "Resolution notes must not exceed 2000 characters" })
+    .optional(),
 });
 
 export const webhookPayloadSchema = z.object({

@@ -114,7 +114,11 @@ router.post(
       type: NotificationType.NEW_MESSAGE,
       title: "New Message",
       message: `You received a new message from ${message.sender.username}`,
-      metadata: { messageId: message.id, jobId: message.jobId },
+      metadata: {
+        messageId: message.id,
+        jobId: message.jobId,
+        senderId: message.senderId,
+      },
     });
 
     res.status(201).json(message);
