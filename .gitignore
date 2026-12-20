@@ -39,3 +39,7 @@ checks.md
 issue.md
 pr.md
 *.tsbuildinfo
+
+# Runtime-generated files
+backend/uploads/
+backend/logs/
