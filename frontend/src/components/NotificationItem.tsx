@@ -15,6 +15,7 @@ import { Notification, NotificationType } from "@/types";
 import { formatRelativeTime } from "@/utils/date";
 import { formatLocalTimestamp, formatUtcTimestamp } from "@/components/LocalTimestamp";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { usableId } from "@/utils/ids";
 
 interface NotificationItemProps {
   notification: Notification;
@@ -47,8 +48,15 @@ const getNotificationIcon = (type: NotificationType) => {
 const getNotificationLink = (notification: Notification) => {
   const { type, metadata } = notification;
   switch (type) {
-    case "NEW_MESSAGE":
-      return `/messages?jobId=${metadata?.jobId}`;
+    case "NEW_MESSAGE": {
+      const jobId = usableId(metadata?.jobId);
+      if (jobId) return `/messages?jobId=${jobId}`;
+      // Job-less (direct) conversations are keyed as `<partnerId>-no-job`
+      // on the thread page, where the partner is the sender.
+      const senderId = usableId(metadata?.senderId);
+      if (senderId) return `/messages/${senderId}-no-job`;
+      return "/messages";
+    }
     case "JOB_APPLIED":
     case "APPLICATION_ACCEPTED":
       return `/jobs/${metadata?.jobId}`;
