@@ -459,7 +459,8 @@ describe("Dispute Management System", () => {
       const resolvedDispute = {
         ...mockDispute,
         status: DisputeStatus.RESOLVED,
-        outcome: "Resolved in favor of client",
+        outcome: "CLIENT",
+        resolutionNotes: "Resolved in favor of client based on community vote",
         resolvedAt: new Date(),
         votes: [],
       };
@@ -476,12 +477,24 @@ describe("Dispute Management System", () => {
 
       const dispute = await DisputeService.resolveDispute(
         disputeId,
+        "CLIENT",
         "Resolved in favor of client based on community vote",
       );
 
       expect(dispute).toBeDefined();
       expect(dispute.status).toBe(DisputeStatus.RESOLVED);
-      expect(dispute.outcome).toBe("Resolved in favor of client");
+      expect(dispute.outcome).toBe("CLIENT");
+      expect(dispute.resolutionNotes).toBe(
+        "Resolved in favor of client based on community vote",
+      );
+      expect(prismaMock.dispute.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            outcome: "CLIENT",
+            resolutionNotes: "Resolved in favor of client based on community vote",
+          }),
+        }),
+      );
       expect(dispute.resolvedAt).toBeDefined();
 
       expect(ReputationCacheService.invalidateCache).toHaveBeenCalledWith(
@@ -500,7 +513,7 @@ describe("Dispute Management System", () => {
       });
 
       await expect(
-        DisputeService.resolveDispute(disputeId, "Trying to resolve again"),
+        DisputeService.resolveDispute(disputeId, "CLIENT"),
       ).rejects.toThrow("Dispute is already resolved");
     });
 
@@ -562,6 +575,72 @@ describe("Dispute Management System", () => {
   });
 
   describe("processWebhook", () => {
+    it("stores the on-chain CLIENT outcome as a code with no notes", async () => {
+      prismaMock.dispute.findUnique.mockResolvedValueOnce({ ...mockDispute, votes: [] });
+      prismaMock.dispute.update.mockResolvedValueOnce({
+        ...mockDispute,
+        status: DisputeStatus.RESOLVED,
+        outcome: "CLIENT",
+        votes: [],
+      });
+      prismaMock.job.update.mockResolvedValueOnce({ ...mockJob, status: JobStatus.CANCELLED });
+
+      const result = await DisputeService.processWebhook({
+        type: "DISPUTE_RESOLVED",
+        disputeId,
+        outcome: "CLIENT",
+      });
+
+      expect(result.success).toBe(true);
+      expect(prismaMock.dispute.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            outcome: "CLIENT",
+            resolutionNotes: null,
+          }),
+        }),
+      );
+      expect(prismaMock.job.update).toHaveBeenCalledWith({
+        where: { id: mockDispute.jobId },
+        data: { status: JobStatus.CANCELLED, escrowStatus: "CANCELLED" },
+      });
+    });
+
+    it.each([
+      ["ResolvedForClient", "CLIENT", JobStatus.CANCELLED],
+      ["ResolvedForFreelancer", "FREELANCER", JobStatus.COMPLETED],
+    ])("maps the on-chain alias %s to the code %s", async (alias, code, jobStatus) => {
+      prismaMock.dispute.findUnique.mockResolvedValueOnce({ ...mockDispute, votes: [] });
+      prismaMock.dispute.update.mockResolvedValueOnce({
+        ...mockDispute,
+        status: DisputeStatus.RESOLVED,
+        outcome: code,
+        votes: [],
+      });
+      prismaMock.job.update.mockResolvedValueOnce({ ...mockJob, status: jobStatus });
+
+      await DisputeService.processWebhook({
+        type: "DISPUTE_RESOLVED",
+        disputeId,
+        outcome: alias,
+      });
+
+      expect(prismaMock.dispute.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ outcome: code }) }),
+      );
+    });
+
+    it("rejects an on-chain outcome outside the fixed set", async () => {
+      await expect(
+        DisputeService.processWebhook({
+          type: "DISPUTE_RESOLVED",
+          disputeId,
+          outcome: "Some free text from the chain",
+        }),
+      ).rejects.toThrow("Unknown dispute outcome");
+      expect(prismaMock.dispute.update).not.toHaveBeenCalled();
+    });
+
     it("should process DISPUTE_RAISED webhook", async () => {
       prismaMock.dispute.update.mockResolvedValueOnce({
         ...mockDispute,
