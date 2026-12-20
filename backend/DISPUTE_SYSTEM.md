@@ -22,7 +22,8 @@ The Dispute Management System provides a production-ready solution for handling 
 - `initiatorId`: User who raised the dispute
 - `reason`: Dispute reason (min 10 characters)
 - `status`: Current dispute status
-- `outcome`: Resolution description
+- `outcome`: Outcome code, one of `CLIENT`, `FREELANCER` or `SPLIT` (null until resolved)
+- `resolutionNotes`: Free-text notes from the admin who resolved the dispute (optional)
 - `resolvedAt`: Timestamp of resolution
 - `createdAt`, `updatedAt`: Audit timestamps
 
@@ -115,14 +116,18 @@ Resolve a dispute (requires authentication, typically admin).
 **Request Body:**
 ```json
 {
-  "outcome": "Resolved in favor of client based on community vote..."
+  "outcome": "CLIENT",
+  "notes": "Resolved in favor of client based on community vote"
 }
 ```
 
+- `outcome` (required): `CLIENT`, `FREELANCER` or `SPLIT`. Any other value returns 400.
+- `notes` (optional): 10 to 2000 characters. Stored in `resolutionNotes`, separate from the code.
+
 **Effects:**
 - Sets dispute status to RESOLVED
-- Records outcome and resolution timestamp
-- Updates job status to COMPLETED
+- Records the outcome code, the notes and the resolution timestamp
+- Sets the job to CANCELLED when the outcome is `CLIENT`, and to COMPLETED otherwise
 
 ### POST /api/disputes/webhook
 Process blockchain webhook events.
@@ -136,6 +141,8 @@ Process blockchain webhook events.
   "metadata": {...}
 }
 ```
+
+For `DISPUTE_RESOLVED`, `outcome` is mapped to a code: `CLIENT`, `FREELANCER` and `SPLIT` are stored as-is, `ResolvedForClient` maps to `CLIENT` and `ResolvedForFreelancer` maps to `FREELANCER`. Any other value is rejected with 400.
 
 ## Service Layer
 
@@ -153,8 +160,8 @@ Queries disputes with filtering and pagination support.
 #### castVote(disputeId, voterId, choice, reason)
 Records a vote with duplicate prevention and participant checks.
 
-#### resolveDispute(disputeId, outcome)
-Marks dispute as resolved and updates job status.
+#### resolveDispute(disputeId, outcome, resolutionNotes?)
+Marks dispute as resolved and updates job status. `outcome` is a `DisputeOutcome` code; notes are stored separately in `resolutionNotes`.
 
 #### processWebhook(payload)
 Handles blockchain event synchronization.
